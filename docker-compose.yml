@@ -1,0 +1,53 @@
+services:
+  webui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    command: >
+      sh -lc "python manage.py init-db &&
+      python -m app.main"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./config:/app/config
+    restart: unless-stopped
+
+  data-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    command: >
+      sh -lc "python manage.py init-db &&
+      python manage.py data-worker-loop
+      --interval-seconds ${DATA_WORKER_INTERVAL_SECONDS:-180}
+      --timeframes ${DEFAULT_TIMEFRAMES:-5m,15m,1h,4h,8h,1d,1w,1M}"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./config:/app/config
+    restart: unless-stopped
+
+  analysis-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    command: >
+      sh -lc "python manage.py init-db &&
+      python manage.py analysis-worker-loop
+      --interval-seconds ${ANALYSIS_WORKER_INTERVAL_SECONDS:-300}
+      --summary-timeframe ${ANALYSIS_SUMMARY_TIMEFRAME:-5m}
+      --timeframes ${DEFAULT_TIMEFRAMES:-5m,15m,1h,4h,8h,1d,1w,1M}
+      --followup-symbol ${FOLLOWUP_SYMBOL:-BTCUSDT}"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./config:/app/config
+    restart: unless-stopped

@@ -1,0 +1,98 @@
+﻿{% extends "base.html" %}
+{% block title %}仪表盘{% endblock %}
+{% block page_title %}系统总览{% endblock %}
+{% block content %}
+<section class="hero-panel">
+  <div class="hero-copy">
+    <div class="eyebrow">REALTIME MARKET INTELLIGENCE</div>
+    <h2>欢迎回来</h2>
+    <p>这里展示数据采集、分析与通知链路的当前状态，优先关注系统是否健康、数据是否及时，以及最近一次异常和分析行为。</p>
+  </div>
+  <div class="hero-side">
+    <div class="hero-clock">{{ now_local_display }}</div>
+    <div class="muted">{{ today_local_display }}</div>
+    <div class="status-stack">
+      <span class="status-pill online">{{ dashboard.collect_enabled }} 个采集启用</span>
+      <span class="status-pill">{{ dashboard.ai_enabled }} 个 AI 启用</span>
+    </div>
+  </div>
+  <div class="hero-watermark">OVERVIEW</div>
+</section>
+
+<div class="grid cols-3 metrics-grid">
+  <div class="metric-card accent-cyan"><span>已配置币种</span><strong>{{ dashboard.total_symbols }}</strong></div>
+  <div class="metric-card accent-emerald"><span>今日分析次数</span><strong>{{ dashboard.analyses_today }}</strong></div>
+  <div class="metric-card accent-amber"><span>今日 Telegram 发送</span><strong>{{ dashboard.telegram_today }}</strong></div>
+</div>
+
+<div class="grid cols-2 dashboard-grid">
+  <section class="panel feature-panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">DATA WORKER</div>
+        <h3>数据采集状态</h3>
+      </div>
+      <span class="status-pill">{{ dashboard.data_worker.state }}</span>
+    </div>
+    <ul class="keyvals enhanced">
+      <li><span>最近开始</span><strong>{{ dashboard.data_worker.started_at_local or '-' }}</strong></li>
+      <li><span>最近完成</span><strong>{{ dashboard.data_worker.finished_at_local or '-' }}</strong></li>
+      <li><span>最近成功</span><strong>{{ dashboard.data_worker.last_success_at_local or '-' }}</strong></li>
+      <li><span>最近错误</span><strong>{{ dashboard.data_worker.last_error or '-' }}</strong></li>
+    </ul>
+    {% if dashboard.data_worker.last_summary %}
+    <div class="inline-note">{{ dashboard.data_worker.last_summary }}</div>
+    {% endif %}
+  </section>
+
+  <section class="panel feature-panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">ANALYSIS WORKER</div>
+        <h3>分析与通知状态</h3>
+      </div>
+      <span class="status-pill">{{ dashboard.analysis_worker.state }}</span>
+    </div>
+    <ul class="keyvals enhanced">
+      <li><span>最新分析</span><strong>{{ dashboard.latest_report.report_time_local if dashboard.latest_report else '-' }}</strong></li>
+      <li><span>最新发送</span><strong>{{ dashboard.latest_message.sent_at_local if dashboard.latest_message else '-' }}</strong></li>
+      <li><span>最新追问</span><strong>{{ dashboard.latest_followup.user_message_time_local if dashboard.latest_followup else '-' }}</strong></li>
+      <li><span>最近分析开始</span><strong>{{ dashboard.analysis_worker.started_at_local or '-' }}</strong></li>
+      <li><span>最近分析完成</span><strong>{{ dashboard.analysis_worker.finished_at_local or '-' }}</strong></li>
+      <li><span>最近异常汇总</span><strong>{{ dashboard.latest_event_summary.event_time_local if dashboard.latest_event_summary else '-' }}</strong></li>
+    </ul>
+    {% if dashboard.latest_event_summary %}
+    <div class="inline-note">涉及币种: {{ dashboard.latest_event_summary.symbols | join(', ') }}</div>
+    {% endif %}
+  </section>
+
+  <section class="panel feature-panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">EVENT STREAM</div>
+        <h3>最近系统事件</h3>
+      </div>
+    </div>
+    <div class="table-wrap soft-table">
+      <table>
+        <thead>
+          <tr><th>时间</th><th>级别</th><th>组件</th><th>消息</th></tr>
+        </thead>
+        <tbody>
+          {% for event in dashboard.recent_events %}
+          <tr>
+            <td>{{ event.event_time_local }}</td>
+            <td><span class="severity-chip severity-{{ event.level|lower }}">{{ event.level }}</span></td>
+            <td>{{ event.component }}</td>
+            <td>{{ event.message }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4">暂无系统事件</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+

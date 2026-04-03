@@ -1,0 +1,72 @@
+﻿{% extends "base.html" %}
+{% block title %}配置页{% endblock %}
+{% block page_title %}系统配置面板{% endblock %}
+{% block content %}
+<div class="grid cols-2 settings-grid">
+  <section class="panel feature-panel">
+    <div class="panel-head"><div><div class="eyebrow">AI PROVIDER</div><h3>AI 配置</h3></div></div>
+    <form method="post" action="/settings/ai" class="form-grid">
+      <label>API Base<input name="ai_api_base" value="{{ settings_page.ai.ai_api_base }}" /></label>
+      <label>模型<input name="ai_model" value="{{ settings_page.ai.ai_model }}" /></label>
+      <label>API Key<input name="ai_api_key" placeholder="{{ settings_page.ai.ai_api_key_masked }}" /></label>
+      <label>超时(秒)<input type="number" name="request_timeout_seconds" value="{{ settings_page.ai.request_timeout_seconds }}" /></label>
+      <label>重试次数<input type="number" name="request_retries" value="{{ settings_page.ai.request_retries }}" /></label>
+      <label>最大并发<input type="number" name="max_ai_concurrency" value="{{ settings_page.runtime.max_ai_concurrency }}" min="1" /></label>
+      <div class="full-row action-row"><button type="submit">保存 AI 配置</button></div>
+    </form>
+  </section>
+
+  <section class="panel feature-panel">
+    <div class="panel-head"><div><div class="eyebrow">TELEGRAM DELIVERY</div><h3>Telegram 配置</h3></div></div>
+    <form method="post" action="/settings/telegram" class="form-grid">
+      <label>Chat ID<input name="telegram_chat_id" value="{{ settings_page.telegram.telegram_chat_id }}" /></label>
+      <label>Bot Token<input name="telegram_bot_token" placeholder="{{ settings_page.telegram.telegram_bot_token_masked }}" /></label>
+      <label>轮询间隔(秒)<input type="number" name="telegram_poll_interval_seconds" value="{{ settings_page.telegram.telegram_poll_interval_seconds }}" /></label>
+      <label>每条分析最大追问次数<input type="number" name="followup_max_per_report" value="{{ settings_page.telegram.followup_max_per_report }}" /></label>
+      <label>追问有效期(分钟)<input type="number" name="followup_ttl_minutes" value="{{ settings_page.telegram.followup_ttl_minutes }}" /></label>
+      <div class="full-row inline-note">当前 offset: {{ settings_page.telegram.telegram_followup_offset or '-' }}</div>
+      <div class="full-row action-row"><button type="submit">保存 Telegram 配置</button></div>
+    </form>
+  </section>
+
+  <section class="panel feature-panel">
+    <div class="panel-head"><div><div class="eyebrow">NETWORK PROFILE</div><h3>网络与代理</h3></div></div>
+    <form method="post" action="/settings/network" class="form-grid">
+      <label>全局代理<input name="global_proxy" value="{{ settings_page.network.global_proxy }}" /></label>
+      <label>AI 代理<input name="ai_proxy" value="{{ settings_page.network.ai_proxy }}" /></label>
+      <label>Telegram 代理<input name="telegram_proxy" value="{{ settings_page.network.telegram_proxy }}" /></label>
+      <label>Binance 代理<input name="binance_proxy" value="{{ settings_page.network.binance_proxy }}" /></label>
+      <label>允许直连回退<select name="allow_direct_fallback"><option value="true" {% if settings_page.network.allow_direct_fallback %}selected{% endif %}>启用</option><option value="false" {% if not settings_page.network.allow_direct_fallback %}selected{% endif %}>停用</option></select></label>
+      <div class="full-row action-row"><button type="submit">保存网络配置</button></div>
+    </form>
+  </section>
+
+  <section class="panel feature-panel">
+    <div class="panel-head"><div><div class="eyebrow">DATA COLLECTION</div><h3>数据采集</h3></div></div>
+    <form method="post" action="/settings/runtime" class="form-grid">
+      <label>数据轮询间隔(秒)<input type="number" name="data_worker_interval_seconds" value="{{ settings_page.runtime.data_worker_interval_seconds }}" min="60" /></label>
+      <label>数据新鲜度容忍(分钟)<input type="number" name="data_freshness_tolerance_minutes" value="{{ settings_page.runtime.data_freshness_tolerance_minutes }}" min="1" /></label>
+      <label>定时摘要合并<select name="summary_batch_enabled"><option value="true" {% if settings_page.runtime.summary_batch_enabled == 'true' %}selected{% endif %}>启用</option><option value="false" {% if settings_page.runtime.summary_batch_enabled != 'true' %}selected{% endif %}>停用</option></select></label>
+      <label>最大 AI 并发<input type="number" name="max_ai_concurrency" value="{{ settings_page.runtime.max_ai_concurrency }}" min="1" /></label>
+      <div class="full-row inline-note">数据采集 Worker 只负责轮询并更新本地数据库。当前最小周期是 5m，建议这里设置为 180 到 300 秒。</div>
+      <div class="full-row divider-title">分析与通知</div>
+      <label>固定汇报时刻(HH:MM，逗号分隔)<input name="summary_schedule_times" value="{{ settings_page.runtime.summary_schedule_times }}" /></label>
+      <label>事件处理模式<select name="event_notify_mode"><option value="notify_only" {% if settings_page.runtime.event_notify_mode == 'notify_only' %}selected{% endif %}>仅异常提醒</option><option value="ai_analysis" {% if settings_page.runtime.event_notify_mode == 'ai_analysis' %}selected{% endif %}>异常后自动分析</option></select></label>
+      <label>事件提醒冷却(分钟)<input type="number" name="event_notify_cooldown_minutes" value="{{ settings_page.runtime.event_notify_cooldown_minutes }}" min="0" /></label>
+      <div class="full-row inline-note">分析 Worker 只读本地数据库。固定汇报按 {{ timezone }} 时区触发；事件提醒默认只发异常，不自动调用 AI。</div>
+      <div class="full-row action-row"><button type="submit">保存采集与通知配置</button></div>
+    </form>
+  </section>
+
+  <section class="panel feature-panel">
+    <div class="panel-head"><div><div class="eyebrow">WEBUI SECURITY</div><h3>登录安全</h3></div></div>
+    <form method="post" action="/settings/security" class="form-grid">
+      <label>当前密码掩码<input value="{{ settings_page.runtime.webui_password_masked }}" disabled /></label>
+      <label>新登录密码<input type="password" name="webui_password" placeholder="留空则不修改" /></label>
+      <div class="full-row inline-note">设置后，访问后台需要先登录。未设置时默认不启用登录拦截。</div>
+      <div class="full-row action-row"><button type="submit">保存登录密码</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+

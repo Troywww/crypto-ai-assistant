@@ -1,0 +1,86 @@
+﻿{% extends "base.html" %}
+{% block title %}币种管理{% endblock %}
+{% block page_title %}币种配置与数据健康{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">SYMBOL RUNTIME PROFILE</div>
+      <h3>新增或更新币种</h3>
+    </div>
+    <span class="status-pill">{{ timezone }}</span>
+  </div>
+  <form method="post" action="/symbols" class="form-grid">
+    <label>币种<input name="symbol" placeholder="BTCUSDT" required /></label>
+    <label>滚动汇报间隔(兼容保留)<input type="number" name="summary_interval_minutes" value="60" min="1" /></label>
+    <label>价格阈值<input type="number" step="0.1" name="price_move_threshold" value="0.5" /></label>
+    <label>成交量阈值<input type="number" step="0.1" name="volume_ratio_threshold" value="1.5" /></label>
+    <label>采集<select name="collect_enabled"><option value="true">启用</option><option value="false">停用</option></select></label>
+    <label>AI 分析<select name="ai_analysis_enabled"><option value="true">启用</option><option value="false">停用</option></select></label>
+    <label>通知<select name="notify_enabled"><option value="true">启用</option><option value="false">停用</option></select></label>
+    <label>定时汇报<select name="summary_enabled"><option value="true">启用</option><option value="false">停用</option></select></label>
+    <label>事件触发<select name="event_enabled"><option value="true">启用</option><option value="false">停用</option></select></label>
+    <label>RSI<select name="rsi_trigger_enabled"><option value="true">启用</option><option value="false">停用</option></select></label>
+    <label>MACD<select name="macd_trigger_enabled"><option value="true">启用</option><option value="false">停用</option></select></label>
+    <label>BOLL<select name="boll_trigger_enabled"><option value="true">启用</option><option value="false">停用</option></select></label>
+    <div class="full-row action-row">
+      <button type="submit">保存币种配置</button>
+    </div>
+    <div class="inline-note full-row">固定汇报时刻请到“配置页”设置；这里的滚动间隔仅作为兼容保留字段。</div>
+  </form>
+</section>
+
+<section class="panel feature-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">RUNTIME CONFIG</div>
+      <h3>当前币种运行配置</h3>
+    </div>
+    <span class="status-pill">数据健康与补数请看“数据采集”页</span>
+  </div>
+  <div class="table-wrap soft-table">
+    <table>
+      <thead>
+        <tr>
+          <th>币种</th>
+          <th>采集</th>
+          <th>AI</th>
+          <th>通知</th>
+          <th>定时</th>
+          <th>事件</th>
+          <th>滚动间隔</th>
+          <th>价格阈值</th>
+          <th>成交量阈值</th>
+          <th>最近汇报</th>
+          <th>最近异常提醒</th>
+          <th>异常原因</th>
+          <th>高周期确认</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in symbols %}
+        <tr>
+          <td><strong>{{ row.symbol }}</strong></td>
+          <td>{{ '是' if row.collect_enabled else '否' }}</td>
+          <td>{{ '是' if row.ai_analysis_enabled else '否' }}</td>
+          <td>{{ '是' if row.notify_enabled else '否' }}</td>
+          <td>{{ '是' if row.summary_enabled else '否' }}</td>
+          <td>{{ '是' if row.event_enabled else '否' }}</td>
+          <td>{{ row.summary_interval_minutes }}</td>
+          <td>{{ row.price_move_threshold }}</td>
+          <td>{{ row.volume_ratio_threshold }}</td>
+          <td>{{ row.last_summary_at_local or '-' }}</td>
+          <td>{{ row.latest_event_time_local or '-' }}</td>
+          <td>{{ row.latest_event_reasons or '-' }}</td>
+          <td>{{ row.latest_event_confirmations or '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="13">暂无币种配置</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+

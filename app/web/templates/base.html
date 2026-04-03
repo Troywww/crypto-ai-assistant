@@ -1,0 +1,71 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Crypto AI Assistant{% endblock %}</title>
+  <link rel="stylesheet" href="/static/admin.css" />
+</head>
+<body>
+  {% if page == 'login' %}
+  <main class="content login-shell">
+  {% else %}
+  <div class="shell-bg"></div>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand-block compact">
+        <div class="brand-mark">CA</div>
+        <div class="brand-copy">
+          <h1>Crypto AI</h1>
+          
+        </div>
+      </div>
+      <div class="sidebar-meta compact">
+        <span class="status-pill online">ONLINE</span>
+        <p class="muted small">{{ timezone }}</p>
+      </div>
+      <nav class="sidebar-nav">
+        <a class="{% if page == 'dashboard' %}active{% endif %}" href="/dashboard">仪表盘</a>
+        <a class="{% if page == 'symbols' %}active{% endif %}" href="/symbols">币种管理</a>
+        <a class="{% if page == 'data-worker' %}active{% endif %}" href="/data-worker">数据采集</a>
+        <a class="{% if page == 'worker' %}active{% endif %}" href="/worker">分析运维</a>
+        <a class="{% if page == 'settings' %}active{% endif %}" href="/settings">配置页</a>
+        <a class="{% if page == 'reports' %}active{% endif %}" href="/reports">历史分析</a>
+      </nav>
+      {% if auth_enabled %}
+      <form method="post" action="/logout" class="logout-form">
+        <button type="submit" class="ghost-btn">退出登录</button>
+      </form>
+      {% endif %}
+    </aside>
+    <main class="content">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow">Crypto AI Assistant</div>
+          <div class="page-title">{% block page_title %}{% endblock %}</div>
+        </div>
+        <div class="topbar-side">
+          <span class="status-pill">{{ now_local_display }}</span>
+          <span class="muted">{{ today_local_display }}</span>
+        </div>
+      </header>
+  {% endif %}
+
+      {% if flash %}
+      <div class="flash">{{ flash }}</div>
+      {% endif %}
+      {% block content %}{% endblock %}
+
+  {% if page == 'login' %}
+  </main>
+  {% else %}
+    </main>
+  </div>
+  {% endif %}
+</body>
+</html>
+
+
+
+
+

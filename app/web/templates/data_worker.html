@@ -1,0 +1,114 @@
+﻿{% extends "base.html" %}
+{% block title %}数据采集{% endblock %}
+{% block page_title %}本地数据轮询与健康状态{% endblock %}
+{% block content %}
+<section class="panel feature-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">DATA WORKER</div>
+      <h3>数据采集状态</h3>
+    </div>
+    <span class="status-pill">{{ data_page.status.state }}</span>
+  </div>
+  <div class="status-grid">
+    <div class="status-item">
+      <span>轮询间隔</span>
+      <strong>{{ data_page.worker_interval_seconds }} 秒</strong>
+    </div>
+    <div class="status-item">
+      <span>新鲜度容忍</span>
+      <strong>{{ data_page.freshness_tolerance_minutes }} 分钟</strong>
+    </div>
+    <div class="status-item">
+      <span>最近开始</span>
+      <strong>{{ data_page.status.started_at_local or '-' }}</strong>
+    </div>
+    <div class="status-item">
+      <span>最近完成</span>
+      <strong>{{ data_page.status.finished_at_local or '-' }}</strong>
+    </div>
+    <div class="status-item">
+      <span>最近成功</span>
+      <strong>{{ data_page.status.last_success_at_local or '-' }}</strong>
+    </div>
+    <div class="status-item">
+      <span>最近错误</span>
+      <strong>{{ data_page.status.last_error or '-' }}</strong>
+    </div>
+  </div>
+  {% if data_page.status.last_summary %}
+  <div class="inline-note">{{ data_page.status.last_summary }}</div>
+  {% endif %}
+</section>
+
+<section class="panel feature-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">REFRESH HISTORY</div>
+      <h3>最近数据刷新结果</h3>
+    </div>
+  </div>
+  <div class="table-wrap soft-table">
+    <table>
+      <thead>
+        <tr><th>时间</th><th>币种</th><th>状态</th><th>级别</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        {% for row in data_page.refresh_outcomes %}
+        <tr>
+          <td><span class="cell-time">{{ row.event_time_local }}</span></td>
+          <td><span class="cell-clip narrow" title="{{ row.symbol }}">{{ row.symbol }}</span></td>
+          <td><span class="severity-chip severity-{{ 'error' if row.status_label == '刷新失败' else 'info' }}">{{ row.status_label }}</span></td>
+          <td>{{ row.level }}</td>
+          <td><span class="cell-clip wide" title="{{ row.detail }}">{{ row.detail }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">暂无数据刷新记录</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel feature-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">MARKET DATA COVERAGE</div>
+      <h3>币种 5m 覆盖与补数入口</h3>
+    </div>
+    <span class="status-pill">仅展示本地数据库状态</span>
+  </div>
+  <div class="table-wrap soft-table">
+    <table>
+      <thead>
+        <tr><th>币种</th><th>采集</th><th>数据状态</th><th>5m 覆盖时间</th><th>最近汇报</th><th>异常原因</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for row in data_page.symbols %}
+        <tr>
+          <td><strong>{{ row.symbol }}</strong></td>
+          <td>{{ '是' if row.collect_enabled else '否' }}</td>
+          <td>
+            <span class="health-pill health-{{ row.data_health_status }}">{{ row.data_health_label }}</span>
+            {% if row.data_lag_minutes is not none %}
+            <div class="tiny-meta">滞后 {{ row.data_lag_minutes }} 分钟</div>
+            {% endif %}
+          </td>
+          <td>{{ row.latest_data_time_local or '-' }}</td>
+          <td>{{ row.last_summary_at_local or '-' }}</td>
+          <td><span class="cell-clip wide" title="{{ row.latest_event_reasons or '-' }}">{{ row.latest_event_reasons or '-' }}</span></td>
+          <td>
+            <form method="post" action="/symbols/refresh" class="inline-action">
+              <input type="hidden" name="symbol" value="{{ row.symbol }}" />
+              <button type="submit" class="ghost-btn small-btn">补齐数据</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">暂无币种配置</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

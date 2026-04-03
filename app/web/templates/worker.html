@@ -1,0 +1,213 @@
+﻿{% extends "base.html" %}
+{% block title %}分析运维{% endblock %}
+{% block page_title %}本地数据检查与即时分析{% endblock %}
+{% block content %}
+<section class="panel feature-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">DATA WORKER</div>
+      <h3>数据采集状态</h3>
+    </div>
+    <span class="status-pill">{{ worker_page.data_worker.state }}</span>
+  </div>
+  <div class="status-grid">
+    <div class="status-item">
+      <span>数据轮询间隔</span>
+      <strong>{{ worker_page.worker_interval_seconds }} 秒</strong>
+    </div>
+    <div class="status-item">
+      <span>最近开始</span>
+      <strong>{{ worker_page.data_worker.started_at_local or '-' }}</strong>
+    </div>
+    <div class="status-item">
+      <span>最近完成</span>
+      <strong>{{ worker_page.data_worker.finished_at_local or '-' }}</strong>
+    </div>
+    <div class="status-item">
+      <span>最近成功</span>
+      <strong>{{ worker_page.data_worker.last_success_at_local or '-' }}</strong>
+    </div>
+    <div class="status-item">
+      <span>最近摘要</span>
+      <strong>{{ worker_page.data_worker.last_summary or '-' }}</strong>
+    </div>
+    <div class="status-item">
+      <span>最近错误</span>
+      <strong>{{ worker_page.data_worker.last_error or '-' }}</strong>
+    </div>
+  </div>
+</section>
+
+<section class="panel feature-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">ANALYSIS STATUS</div>
+      <h3>分析与通知状态</h3>
+    </div>
+    <span class="status-pill">{{ timezone }}</span>
+  </div>
+  <div class="status-grid">
+    <div class="status-item">
+      <span>数据轮询间隔</span>
+      <strong>{{ worker_page.worker_interval_seconds }} 秒</strong>
+    </div>
+    <div class="status-item">
+      <span>固定汇报时刻</span>
+      <strong>{{ worker_page.summary_schedule_times }}</strong>
+    </div>
+    <div class="status-item">
+      <span>手动分析模式</span>
+      <strong>仅读本地数据库</strong>
+    </div>
+    <div class="status-item">
+      <span>分析任务状态</span>
+      <strong>{% if worker_page.task_state == 'running' %}运行中{% elif worker_page.task_state == 'idle' %}空闲{% else %}{{ worker_page.task_state or '-' }}{% endif %}</strong>
+    </div>
+    <div class="status-item">
+      <span>最近开始</span>
+      <strong>{{ worker_page.task_started_at_local or '-' }}</strong>
+    </div>
+    <div class="status-item">
+      <span>最近完成</span>
+      <strong>{{ worker_page.task_finished_at_local or '-' }}</strong>
+    </div>
+  </div>
+</section>
+
+<div class="actions compact-actions">
+  <form method="post" action="/actions/worker-run-once">
+    <button type="submit" {% if worker_page.task_state == 'running' %}disabled{% endif %}>
+      {% if worker_page.task_state == 'running' %}分析任务正在后台运行{% else %}立即分析{% endif %}
+    </button>
+  </form>
+  {% if worker_page.task_state == 'running' %}
+  <p class="muted">当前任务只读取本地数据库进行分析；若数据过期，会直接跳过并提示先补齐数据。</p>
+  {% endif %}
+</div>
+
+{% if worker_page.task_last_summary %}
+<section class="panel feature-panel">
+  <div class="panel-head"><div><div class="eyebrow">LAST SUMMARY</div><h3>最近执行摘要</h3></div></div>
+  <p>{{ worker_page.task_last_summary }}</p>
+</section>
+{% endif %}
+
+{% if worker_page.task_last_error %}
+<section class="panel feature-panel">
+  <div class="panel-head"><div><div class="eyebrow">LAST ERROR</div><h3>最近错误</h3></div></div>
+  <pre>{{ worker_page.task_last_error }}</pre>
+</section>
+{% endif %}
+<section class="panel feature-panel">
+  <div class="panel-head"><div><div class="eyebrow">DATA REFRESH OUTCOMES</div><h3>最近数据刷新结果</h3></div></div>
+  <div class="table-wrap soft-table">
+    <table>
+      <thead>
+        <tr><th>时间</th><th>币种</th><th>状态</th><th>级别</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        {% for row in worker_page.data_refresh_outcomes %}
+        <tr>
+          <td><span class="cell-time">{{ row.event_time_local }}</span></td>
+          <td><span class="cell-clip narrow" title="{{ row.symbol }}">{{ row.symbol }}</span></td>
+          <td><span class="severity-chip severity-{{ 'error' if row.status_label == '刷新失败' else 'info' }}">{{ row.status_label }}</span></td>
+          <td>{{ row.level }}</td>
+          <td><span class="cell-clip wide" title="{{ row.detail }}">{{ row.detail }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">暂无数据刷新记录</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="panel feature-panel">
+  <div class="panel-head"><div><div class="eyebrow">ANALYSIS OUTCOMES</div><h3>最近分析结果</h3></div></div>
+  <div class="table-wrap soft-table">
+    <table>
+      <thead>
+        <tr><th>时间</th><th>币种</th><th>状态</th><th>级别</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        {% for row in worker_page.analysis_outcomes %}
+        <tr>
+          <td><span class="cell-time">{{ row.event_time_local }}</span></td>
+          <td><span class="cell-clip narrow" title="{{ row.symbol }}">{{ row.symbol }}</span></td>
+          <td><span class="severity-chip severity-{{ 'error' if row.status_label == 'AI失败' else ('warning' if row.status_label == '数据过期跳过' else 'info') }}">{{ row.status_label }}</span></td>
+          <td>{{ row.level }}</td>
+          <td><span class="cell-clip wide" title="{{ row.detail }}">{{ row.detail }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">暂无分析结果</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grid cols-2">
+  <section class="panel feature-panel">
+    <div class="panel-head"><div><div class="eyebrow">ANALYSIS HISTORY</div><h3>最近分析运行</h3></div></div>
+    <div class="table-wrap soft-table">
+      <table>
+        <thead>
+          <tr><th>时间</th><th>币种</th><th>模型</th><th>方向</th><th>风险</th><th>原因</th></tr>
+        </thead>
+        <tbody>
+          {% for row in worker_page.recent_runs %}
+          <tr>
+            <td><span class="cell-time">{{ row.request_started_at_local }}</span></td>
+            <td><span class="cell-clip narrow" title="{{ row.symbol }}">{{ row.symbol }}</span></td>
+            <td><span class="cell-clip narrow" title="{{ row.request_model or '-' }}">{{ row.request_model or '-' }}</span></td>
+            <td><span class="cell-clip medium" title="{{ row.global_bias or '-' }}">{{ row.global_bias or '-' }}</span></td>
+            <td><span class="cell-clip wide" title="{{ row.risk_level or '-' }}">{{ row.risk_level or '-' }}</span></td>
+            <td><span class="cell-clip medium" title="{{ row.trigger_reason or '-' }}">{{ row.trigger_reason or '-' }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6">暂无分析运行记录</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel feature-panel">
+    <div class="panel-head"><div><div class="eyebrow">SIGNAL EVENTS</div><h3>最近信号事件</h3></div></div>
+    <div class="table-wrap soft-table">
+      <table>
+        <thead>
+          <tr><th>时间</th><th>币种</th><th>信号</th><th>级别</th><th>规则</th></tr>
+        </thead>
+        <tbody>
+          {% for row in worker_page.latest_signal_events %}
+          <tr>
+            <td>{{ row.event_time_local }}</td>
+            <td>{{ row.symbol }}</td>
+            <td>{{ row.signal_code }}</td>
+            <td><span class="severity-chip severity-{{ (row.severity or 'info')|lower }}">{{ row.severity or '-' }}</span></td>
+            <td>{{ row.triggered_by_rule or '-' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5">暂无信号事件</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+{% if worker_page.task_state == 'running' %}
+<script>
+  setTimeout(function () {
+    window.location.reload();
+  }, 5000);
+</script>
+{% endif %}
+{% endblock %}
+
+
+
+
+
+
+

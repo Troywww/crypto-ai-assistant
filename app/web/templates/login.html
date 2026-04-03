@@ -1,0 +1,12 @@
+﻿{% extends "base.html" %}
+{% block title %}登录{% endblock %}
+{% block content %}
+<section class="panel" style="max-width: 420px; margin: 4rem auto;">
+  <h2>WebUI 登录</h2>
+  <p class="muted">请输入后台登录密码。</p>
+  <form method="post" action="/login" class="form-grid">
+    <label>密码<input type="password" name="password" required /></label>
+    <div class="full-row"><button type="submit">登录</button></div>
+  </form>
+</section>
+{% endblock %}

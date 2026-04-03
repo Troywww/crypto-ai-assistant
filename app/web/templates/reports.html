@@ -1,0 +1,58 @@
+﻿{% extends "base.html" %}
+{% block title %}历史分析{% endblock %}
+{% block page_title %}历史分析与最新推送预览{% endblock %}
+{% block content %}
+<section class="panel feature-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">ANALYSIS HISTORY</div>
+      <h3>最近分析列表</h3>
+    </div>
+    <span class="status-pill">{{ timezone }}</span>
+  </div>
+  <div class="table-wrap soft-table">
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>币种</th>
+          <th>方向</th>
+          <th>风险</th>
+          <th>置信度</th>
+          <th>周期冲突</th>
+          <th>Telegram</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in reports %}
+        <tr>
+          <td>{{ row.report_time_local }}</td>
+          <td><strong>{{ row.symbol }}</strong></td>
+          <td>{{ row.global_bias or '-' }}</td>
+          <td>{{ row.risk_level or '-' }}</td>
+          <td>{{ row.confidence or '-' }}</td>
+          <td>{{ '是' if row.timeframe_conflict else '否' }}</td>
+          <td>{{ row.telegram_status or '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">暂无分析记录</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if latest_report %}
+<section class="panel feature-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">TELEGRAM PREVIEW</div>
+      <h3>最新推送内容预览</h3>
+    </div>
+    <span class="status-pill">{{ latest_report.symbol }}</span>
+  </div>
+  <div class="telegram-preview">{{ latest_report_telegram or "暂无预览内容" }}</div>
+</section>
+{% endif %}
+{% endblock %}
+
