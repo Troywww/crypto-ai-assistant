@@ -72,6 +72,31 @@ def fetch_latest_analysis_report(settings: Settings, symbol: str | None = None) 
     }
 
 
+
+def _display_text(value: Any) -> str:
+    if value is None:
+        return ""
+    text = str(value).strip()
+    mapping = {
+        "bullish": "偏多",
+        "bearish": "偏空",
+        "neutral": "中性",
+        "long": "偏多",
+        "short": "偏空",
+        "high": "高",
+        "medium": "中",
+        "low": "低",
+        "warming_up": "预热中",
+        "trend_following": "趋势跟随",
+        "consolidation": "震荡整理",
+        "with_trend": "顺势",
+        "unclear": "待确认",
+        "golden_cross": "金叉",
+        "dead_cross": "死叉",
+        "overbought": "超买",
+        "oversold": "超卖",
+    }
+    return mapping.get(text, text)
 def _first_non_empty(values: list[Any]) -> str:
     for value in values:
         if value is None:
@@ -100,7 +125,7 @@ def _format_view_block(title: str, view: dict[str, Any]) -> list[str]:
     bias = _first_non_empty([view.get("bias")])
 
     if bias:
-        lines.append(f"- 方向: {bias}")
+        lines.append(f"- 方向: {_display_text(bias)}")
     if summary:
         lines.append(f"- 观点: {summary}")
     if action:
@@ -128,9 +153,9 @@ def format_report_for_telegram(report: dict[str, Any]) -> str:
         f"时间: {report_time}",
         f"现价: {current_price}",
         f"一句话结论: {report.get('summary_text') or '-'}",
-        f"全局方向: {report.get('global_bias') or '-'}",
-        f"市场状态: {report.get('market_state') or '-'}",
-        f"风险等级: {report.get('risk_level') or '-'}",
+        f"全局方向: {_display_text(report.get('global_bias')) or '-'}",
+        f"市场状态: {_display_text(report.get('market_state')) or '-'}",
+        f"风险等级: {_display_text(report.get('risk_level')) or '-'}",
         f"置信度: {report.get('confidence') if report.get('confidence') is not None else '-'}",
         "",
         "行情分析:",
@@ -163,4 +188,5 @@ def format_report_for_telegram(report: dict[str, Any]) -> str:
         ]
     )
     return "\n".join(lines).strip()
+
 

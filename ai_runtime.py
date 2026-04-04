@@ -22,6 +22,8 @@ SYSTEM_PROMPT = """
 输出要求：
 - 只输出 JSON，不要输出 JSON 以外的解释
 - 允许自然语言发挥，但要清晰、可执行、偏交易顾问风格
+- 所有自然语言内容默认使用简体中文，除非输入明确要求英文
+- JSON 的字段名保持既定英文键名不变，但字段值、说明文字、summary、risk_overview、action_advice、follow_up_focus，以及 short_term_view / mid_term_view / long_term_view 内的 summary、action、entry_idea、stop_loss、take_profit、invalid_condition、bias，尽量使用简体中文
 - 不要装作确定；如果更适合观望，要明确说观望
 - 短线观点必须受中长期趋势约束，不能只看 5m/15m
 
@@ -130,12 +132,12 @@ def run_real_analysis(settings: Settings, payload: dict[str, Any]) -> dict[str, 
 
     instruction = (
         "请根据输入数据完成分析。优先给出‘行情分析’和‘操作建议’，"
-        "尽量包含一句话结论、关键位置、做多/做空/观望情景、风险提示。"
+        "尽量包含一句话结论、关键位置、做多/做空/观望情景、风险提示。所有说明尽量使用简体中文。"
     )
     if payload.get("mode") == "followup":
         instruction = (
             "这是在已有分析基础上的继续追问。请直接回答用户最关心的操作问题，"
-            "说明是否维持原判断、当前更适合怎么做、风险在哪里。"
+            "说明是否维持原判断、当前更适合怎么做、风险在哪里。所有说明尽量使用简体中文。"
         )
 
     request_body = {
@@ -223,3 +225,4 @@ def format_ai_failure_alert(
             f"建议: {advice}",
         ]
     )
+
