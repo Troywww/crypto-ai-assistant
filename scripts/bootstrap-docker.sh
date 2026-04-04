@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/Troywww/crypto-ai-assistant.git}"
