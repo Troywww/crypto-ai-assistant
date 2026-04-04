@@ -275,6 +275,104 @@ sudo apt-get install -y curl
 - Docker 一键引导脚本会继续安装 `git`、`curl`、Docker Engine 与 Docker Compose 插件
 - 如果你直接以 `root` 登录，可以把 `sudo` 去掉
 
+## VPS 运维说明
+
+### 1. 使用 `ENABLE_SYSTEMD=1` 时
+
+部署完成后会自动创建并启动：
+
+- `crypto-webui`
+- `crypto-data-worker`
+- `crypto-analysis-worker`
+
+查看状态：
+
+```bash
+sudo systemctl status crypto-webui
+sudo systemctl status crypto-data-worker
+sudo systemctl status crypto-analysis-worker
+```
+
+重启服务：
+
+```bash
+sudo systemctl restart crypto-webui crypto-data-worker crypto-analysis-worker
+```
+
+停止服务：
+
+```bash
+sudo systemctl stop crypto-webui crypto-data-worker crypto-analysis-worker
+```
+
+关闭开机自启：
+
+```bash
+sudo systemctl disable crypto-webui crypto-data-worker crypto-analysis-worker
+```
+
+### 2. 不使用 `ENABLE_SYSTEMD=1` 时
+
+这种方式不会自动开机自启。你需要手动启动：
+
+```bash
+cd ~/apps/crypto-ai-assistant
+bash scripts/start-webui.sh
+bash scripts/start-data-worker.sh
+bash scripts/start-analysis-worker.sh
+```
+
+如果你想让它们在后台长期运行，建议至少使用：
+
+- `tmux`
+- `screen`
+- 或直接改用 `ENABLE_SYSTEMD=1`
+
+例如用 `tmux`：
+
+```bash
+tmux new -d -s crypto-webui 'cd ~/apps/crypto-ai-assistant && bash scripts/start-webui.sh'
+tmux new -d -s crypto-data-worker 'cd ~/apps/crypto-ai-assistant && bash scripts/start-data-worker.sh'
+tmux new -d -s crypto-analysis-worker 'cd ~/apps/crypto-ai-assistant && bash scripts/start-analysis-worker.sh'
+```
+
+查看后台会话：
+
+```bash
+tmux ls
+```
+
+停止这些会话：
+
+```bash
+tmux kill-session -t crypto-webui
+tmux kill-session -t crypto-data-worker
+tmux kill-session -t crypto-analysis-worker
+```
+
+### 3. 卸载项目
+
+如果你是 `systemd` 方式部署：
+
+```bash
+sudo systemctl stop crypto-webui crypto-data-worker crypto-analysis-worker
+sudo systemctl disable crypto-webui crypto-data-worker crypto-analysis-worker
+sudo rm -f /etc/systemd/system/crypto-webui.service
+sudo rm -f /etc/systemd/system/crypto-data-worker.service
+sudo rm -f /etc/systemd/system/crypto-analysis-worker.service
+sudo systemctl daemon-reload
+rm -rf ~/apps/crypto-ai-assistant
+```
+
+如果你是手动 / `tmux` 方式部署：
+
+```bash
+tmux kill-session -t crypto-webui || true
+tmux kill-session -t crypto-data-worker || true
+tmux kill-session -t crypto-analysis-worker || true
+rm -rf ~/apps/crypto-ai-assistant
+```
+
 ## 维护者备注
 
 - `.env` 不要提交
