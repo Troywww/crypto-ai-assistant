@@ -20,8 +20,10 @@ from fastapi.templating import Jinja2Templates
 from report_runtime import fetch_latest_analysis_report, format_report_for_telegram
 from repository_runtime import (
     connect,
+    delete_symbol_runtime_settings,
     ensure_symbol,
     get_app_setting,
+    get_symbol_runtime_settings,
     list_symbol_runtime_settings,
     set_app_setting,
     upsert_symbol_runtime_settings,
@@ -64,11 +66,22 @@ def _read_env_map() -> dict[str, str]:
     return values
 
 
-def _write_env_updates(updates: dict[str, str]) -> None:
+def _write_env_updates(updates: dict[str, str]) -> int:
     current = _read_env_map()
-    current.update(updates)
+    changed = 0
+    for key, value in updates.items():
+        if current.get(key) != value:
+            changed += 1
+        current[key] = value
     lines = [f"{key}={value}" for key, value in sorted(current.items())]
     ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return changed
+
+
+def _save_notice(changed_count: int, scope: str) -> str:
+    if changed_count <= 0:
+        return f"{scope}已保存，未检测到新的参数变化。"
+    return f"{scope}已保存，变更 {changed_count} 项；WebUI 已立即生效，Worker 会在下一轮自动读取新配置。"
 
 
 def _webui_password(settings: Settings) -> str:
@@ -399,9 +412,11 @@ def _load_symbols_page(settings: Settings) -> list[dict[str, Any]]:
     with connect(settings) as connection:
         for row in rows:
             row["last_summary_at_local"] = _format_utc_to_timezone(row.get("last_summary_at_utc"), settings.timezone)
-            latest_5m = connection.execute(
+            coverage_5m = connection.execute(
                 """
-                SELECT MAX(c.close_time_utc) AS latest_close_time_utc
+                SELECT
+                    MAX(c.close_time_utc) AS latest_close_time_utc,
+                    MIN(c.open_time_utc) AS earliest_open_time_utc
                 FROM candles c
                 JOIN symbols s ON s.id = c.symbol_id
                 JOIN timeframes t ON t.id = c.timeframe_id
@@ -409,9 +424,12 @@ def _load_symbols_page(settings: Settings) -> list[dict[str, Any]]:
                 """,
                 (row["symbol"],),
             ).fetchone()
-            latest_close_time_utc = latest_5m["latest_close_time_utc"] if latest_5m else None
+            latest_close_time_utc = coverage_5m["latest_close_time_utc"] if coverage_5m else None
+            earliest_open_time_utc = coverage_5m["earliest_open_time_utc"] if coverage_5m else None
             row["latest_data_time_utc"] = latest_close_time_utc
             row["latest_data_time_local"] = _format_utc_to_timezone(latest_close_time_utc, settings.timezone)
+            row["earliest_data_time_utc"] = earliest_open_time_utc
+            row["earliest_data_time_local"] = _format_utc_to_timezone(earliest_open_time_utc, settings.timezone)
             health = _data_health_from_close_time(settings, latest_close_time_utc)
             row["data_health_status"] = health["status"]
             row["data_health_label"] = health["label"]
@@ -430,6 +448,49 @@ def _load_symbols_page(settings: Settings) -> list[dict[str, Any]]:
                 row["latest_event_reasons"] = "-"
                 row["latest_event_confirmations"] = "-"
     return rows
+
+
+def _symbol_form_defaults(settings: Settings, symbol: str | None = None) -> dict[str, Any]:
+    defaults: dict[str, Any] = {
+        "symbol": "",
+        "summary_interval_minutes": 60,
+        "price_move_threshold": 0.5,
+        "volume_ratio_threshold": 1.5,
+        "collect_enabled": "true",
+        "ai_analysis_enabled": "true",
+        "notify_enabled": "true",
+        "summary_enabled": "true",
+        "event_enabled": "true",
+        "rsi_trigger_enabled": "true",
+        "macd_trigger_enabled": "true",
+        "boll_trigger_enabled": "true",
+        "editing": False,
+    }
+    if not symbol:
+        return defaults
+    row = get_symbol_runtime_settings(settings, symbol)
+    if not row:
+        defaults["symbol"] = symbol.upper()
+        return defaults
+    data = dict(row)
+    defaults.update(
+        {
+            "symbol": data.get("symbol", symbol.upper()),
+            "summary_interval_minutes": data.get("summary_interval_minutes", 60),
+            "price_move_threshold": data.get("price_move_threshold", 0.5),
+            "volume_ratio_threshold": data.get("volume_ratio_threshold", 1.5),
+            "collect_enabled": "true" if data.get("collect_enabled") else "false",
+            "ai_analysis_enabled": "true" if data.get("ai_analysis_enabled") else "false",
+            "notify_enabled": "true" if data.get("notify_enabled") else "false",
+            "summary_enabled": "true" if data.get("summary_enabled") else "false",
+            "event_enabled": "true" if data.get("event_enabled") else "false",
+            "rsi_trigger_enabled": "true" if data.get("rsi_trigger_enabled") else "false",
+            "macd_trigger_enabled": "true" if data.get("macd_trigger_enabled") else "false",
+            "boll_trigger_enabled": "true" if data.get("boll_trigger_enabled") else "false",
+            "editing": True,
+        }
+    )
+    return defaults
 
 
 def _load_reports_page(settings: Settings) -> list[dict[str, Any]]:
@@ -540,28 +601,29 @@ def _load_worker_page(settings: Settings) -> dict[str, Any]:
 
 
 def _load_settings_page(settings: Settings) -> dict[str, Any]:
+    env_map = _read_env_map()
     return {
         "ai": {
-            "ai_api_base": settings.ai_api_base,
-            "ai_model": settings.ai_model,
+            "ai_api_base": env_map.get("AI_API_BASE", settings.ai_api_base),
+            "ai_model": env_map.get("AI_MODEL", settings.ai_model),
             "request_timeout_seconds": settings.request_timeout_seconds,
             "request_retries": settings.request_retries,
-            "ai_api_key_masked": _mask_secret(settings.ai_api_key),
+            "ai_api_key_masked": _mask_secret(env_map.get("AI_API_KEY", settings.ai_api_key)),
         },
         "telegram": {
-            "telegram_chat_id": settings.telegram_chat_id,
+            "telegram_chat_id": env_map.get("TELEGRAM_CHAT_ID", settings.telegram_chat_id),
             "telegram_poll_interval_seconds": get_app_setting(settings, "telegram_poll_interval_seconds") or "5",
             "followup_max_per_report": get_app_setting(settings, "followup_max_per_report") or "5",
             "followup_ttl_minutes": get_app_setting(settings, "followup_ttl_minutes") or "60",
             "telegram_followup_offset": get_app_setting(settings, "telegram_followup_offset") or "",
-            "telegram_bot_token_masked": _mask_secret(settings.telegram_bot_token),
+            "telegram_bot_token_masked": _mask_secret(env_map.get("TELEGRAM_BOT_TOKEN", settings.telegram_bot_token)),
         },
         "network": {
-            "global_proxy": settings.global_proxy,
-            "ai_proxy": settings.ai_proxy,
-            "telegram_proxy": settings.telegram_proxy,
-            "binance_proxy": settings.binance_proxy,
-            "allow_direct_fallback": settings.allow_direct_fallback,
+            "global_proxy": env_map.get("GLOBAL_PROXY", settings.global_proxy),
+            "ai_proxy": env_map.get("AI_PROXY", settings.ai_proxy),
+            "telegram_proxy": env_map.get("TELEGRAM_PROXY", settings.telegram_proxy),
+            "binance_proxy": env_map.get("BINANCE_PROXY", settings.binance_proxy),
+            "allow_direct_fallback": (env_map.get("ALLOW_DIRECT_FALLBACK", str(settings.allow_direct_fallback).lower()).strip().lower() in {"1", "true", "yes", "on"}),
         },
         "runtime": {
             "data_worker_interval_seconds": get_app_setting(settings, "data_worker_interval_seconds") or get_app_setting(settings, "worker_interval_seconds") or "180",
@@ -654,6 +716,7 @@ def create_web_app() -> FastAPI:
             return redirect
         context = _base_context(request, settings, "symbols")
         context["symbols"] = _load_symbols_page(settings)
+        context["symbol_form"] = _symbol_form_defaults(settings, request.query_params.get("symbol"))
         return templates.TemplateResponse(request, "symbols.html", context)
 
     @app.post("/symbols")
@@ -667,6 +730,20 @@ def create_web_app() -> FastAPI:
         flash = urlencode({"flash": f"{symbol.upper()} 配置已保存"})
         return RedirectResponse(url=f"/symbols?{flash}", status_code=303)
 
+    
+    @app.post("/symbols/delete")
+    async def delete_symbol_action(request: Request, symbol: str = Form(...)) -> RedirectResponse:
+        settings = load_settings()
+        redirect = _require_auth(request, settings)
+        if redirect:
+            return redirect
+        existing = get_symbol_runtime_settings(settings, symbol)
+        if not existing:
+            flash = urlencode({"flash": f"{symbol.upper()} 不存在或已删除"})
+            return RedirectResponse(url=f"/symbols?{flash}", status_code=303)
+        delete_symbol_runtime_settings(settings, int(existing["resolved_symbol_id"]))
+        flash = urlencode({"flash": f"{symbol.upper()} 已从币种管理中移除"})
+        return RedirectResponse(url=f"/symbols?{flash}", status_code=303)
     @app.post("/symbols/refresh")
     async def refresh_symbol_action(request: Request, symbol: str = Form(...)) -> RedirectResponse:
         settings = load_settings()
@@ -701,10 +778,11 @@ def create_web_app() -> FastAPI:
         updates = {"AI_API_BASE": ai_api_base, "AI_MODEL": ai_model, "REQUEST_TIMEOUT_SECONDS": str(request_timeout_seconds), "REQUEST_RETRIES": str(request_retries)}
         if ai_api_key.strip():
             updates["AI_API_KEY"] = ai_api_key.strip()
-        _write_env_updates(updates)
+        changed_count = _write_env_updates(updates)
         settings = load_settings()
         set_app_setting(settings, "max_ai_concurrency", str(max_ai_concurrency), value_type="integer")
-        return RedirectResponse(url="/settings?flash=AI+配置已保存", status_code=303)
+        flash = urlencode({"flash": _save_notice(changed_count, "AI 配置")})
+        return RedirectResponse(url=f"/settings?{flash}", status_code=303)
 
     @app.post("/settings/telegram")
     async def save_telegram_settings(request: Request, telegram_chat_id: str = Form(...), telegram_bot_token: str = Form(""), telegram_poll_interval_seconds: int = Form(5), followup_max_per_report: int = Form(5), followup_ttl_minutes: int = Form(60)) -> RedirectResponse:
@@ -715,12 +793,13 @@ def create_web_app() -> FastAPI:
         updates = {"TELEGRAM_CHAT_ID": telegram_chat_id.strip()}
         if telegram_bot_token.strip():
             updates["TELEGRAM_BOT_TOKEN"] = telegram_bot_token.strip()
-        _write_env_updates(updates)
+        changed_count = _write_env_updates(updates)
         settings = load_settings()
         set_app_setting(settings, "telegram_poll_interval_seconds", str(telegram_poll_interval_seconds), value_type="integer")
         set_app_setting(settings, "followup_max_per_report", str(followup_max_per_report), value_type="integer")
         set_app_setting(settings, "followup_ttl_minutes", str(followup_ttl_minutes), value_type="integer")
-        return RedirectResponse(url="/settings?flash=Telegram+配置已保存", status_code=303)
+        flash = urlencode({"flash": _save_notice(changed_count, "Telegram 配置")})
+        return RedirectResponse(url=f"/settings?{flash}", status_code=303)
 
     @app.post("/settings/network")
     async def save_network_settings(request: Request, global_proxy: str = Form(""), ai_proxy: str = Form(""), telegram_proxy: str = Form(""), binance_proxy: str = Form(""), allow_direct_fallback: str = Form("true")) -> RedirectResponse:
@@ -728,8 +807,9 @@ def create_web_app() -> FastAPI:
         redirect = _require_auth(request, settings)
         if redirect:
             return redirect
-        _write_env_updates({"GLOBAL_PROXY": global_proxy.strip(), "AI_PROXY": ai_proxy.strip(), "TELEGRAM_PROXY": telegram_proxy.strip(), "BINANCE_PROXY": binance_proxy.strip(), "ALLOW_DIRECT_FALLBACK": allow_direct_fallback.strip()})
-        return RedirectResponse(url="/settings?flash=网络配置已保存", status_code=303)
+        changed_count = _write_env_updates({"GLOBAL_PROXY": global_proxy.strip(), "AI_PROXY": ai_proxy.strip(), "TELEGRAM_PROXY": telegram_proxy.strip(), "BINANCE_PROXY": binance_proxy.strip(), "ALLOW_DIRECT_FALLBACK": allow_direct_fallback.strip()})
+        flash = urlencode({"flash": _save_notice(changed_count, "网络配置")})
+        return RedirectResponse(url=f"/settings?{flash}", status_code=303)
 
     @app.post("/settings/runtime")
     async def save_runtime_settings(request: Request, data_worker_interval_seconds: int = Form(180), data_freshness_tolerance_minutes: int = Form(10), max_ai_concurrency: int = Form(1), summary_batch_enabled: str = Form("true"), summary_schedule_times: str = Form("09:00,13:00,21:00"), event_notify_mode: str = Form("notify_only"), event_notify_cooldown_minutes: int = Form(10)) -> RedirectResponse:
@@ -745,7 +825,8 @@ def create_web_app() -> FastAPI:
         set_app_setting(settings, "summary_schedule_times", summary_schedule_times.strip(), value_type="string")
         set_app_setting(settings, "event_notify_mode", event_notify_mode.strip(), value_type="string")
         set_app_setting(settings, "event_notify_cooldown_minutes", str(event_notify_cooldown_minutes), value_type="integer")
-        return RedirectResponse(url="/settings?flash=调度配置已保存", status_code=303)
+        flash = urlencode({"flash": "运行时配置已保存，Data Worker 与 Analysis Worker 会在下一轮自动读取新参数。"})
+        return RedirectResponse(url=f"/settings?{flash}", status_code=303)
 
     @app.post("/settings/security")
     async def save_security_settings(request: Request, webui_password: str = Form("")) -> RedirectResponse:
@@ -799,6 +880,15 @@ def create_web_app() -> FastAPI:
         return templates.TemplateResponse(request, "worker.html", context)
 
     return app
+
+
+
+
+
+
+
+
+
 
 
 

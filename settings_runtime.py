@@ -1,4 +1,4 @@
-"""Runtime settings loader for WSL, Linux, and Docker."""
+﻿"""Runtime settings loader for WSL, Linux, and Docker."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def _load_dotenv_file(path: Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip())
+        os.environ[key.strip()] = value.strip()
 
 
 def _get_bool(name: str, default: bool) -> bool:
@@ -93,3 +93,4 @@ def load_settings() -> Settings:
         request_retries=_get_int("REQUEST_RETRIES", 3),
         allow_direct_fallback=_get_bool("ALLOW_DIRECT_FALLBACK", True),
     )
+

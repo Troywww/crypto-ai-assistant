@@ -81,7 +81,7 @@
   <div class="table-wrap soft-table">
     <table>
       <thead>
-        <tr><th>币种</th><th>采集</th><th>数据状态</th><th>5m 覆盖时间</th><th>最近汇报</th><th>异常原因</th><th>操作</th></tr>
+        <tr><th>币种</th><th>采集</th><th>数据状态</th><th>最早 5m 时间</th><th>5m 覆盖时间</th><th>最近汇报</th><th>异常原因</th><th>操作</th></tr>
       </thead>
       <tbody>
         {% for row in data_page.symbols %}
@@ -94,6 +94,7 @@
             <div class="tiny-meta">滞后 {{ row.data_lag_minutes }} 分钟</div>
             {% endif %}
           </td>
+          <td>{{ row.earliest_data_time_local or '-' }}</td>
           <td>{{ row.latest_data_time_local or '-' }}</td>
           <td>{{ row.last_summary_at_local or '-' }}</td>
           <td><span class="cell-clip wide" title="{{ row.latest_event_reasons or '-' }}">{{ row.latest_event_reasons or '-' }}</span></td>
@@ -105,7 +106,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="7">暂无币种配置</td></tr>
+        <tr><td colspan="8">暂无币种配置</td></tr>
         {% endfor %}
       </tbody>
     </table>

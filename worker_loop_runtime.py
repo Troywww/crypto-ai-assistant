@@ -1,4 +1,4 @@
-"""Long-running loop wrapper around the single-pass worker."""
+﻿"""Long-running loop wrapper around the single-pass worker."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import time
 from datetime import datetime, UTC
 from typing import Any
 
-from settings_runtime import Settings
+from settings_runtime import Settings, load_settings
 from telegram_followup_runtime import poll_followup_messages
 from repository_runtime import get_app_setting, set_app_setting
 from worker_execute_runtime import execute_worker_once, summarize_worker_result
@@ -31,6 +31,7 @@ def run_worker_loop(
     last_result: dict[str, Any] | None = None
 
     while True:
+        settings = load_settings()
         cycle += 1
         started_at = _utc_now_text()
         worker_result = execute_worker_once(
@@ -69,3 +70,5 @@ def run_worker_loop(
         time.sleep(interval_seconds)
 
     return last_result or {}
+
+

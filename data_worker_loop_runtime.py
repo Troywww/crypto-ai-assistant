@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from repository_runtime import set_app_setting
-from settings_runtime import Settings
+from settings_runtime import Settings, load_settings
 from worker_execute_runtime import execute_data_refresh_once, summarize_data_refresh_result
 
 
@@ -49,6 +49,7 @@ def run_data_worker_loop(
     last_result: dict[str, Any] | None = None
 
     while True:
+        settings = load_settings()
         cycle += 1
         started_at = _utc_now_text()
         _set_data_worker_status(
@@ -96,3 +97,5 @@ def run_data_worker_loop(
         time.sleep(interval_seconds)
 
     return last_result or {}
+
+

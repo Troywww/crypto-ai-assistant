@@ -2,6 +2,17 @@
 {% block title %}配置页{% endblock %}
 {% block page_title %}系统配置面板{% endblock %}
 {% block content %}
+<section class="panel feature-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">RUNTIME NOTICE</div>
+      <h3>配置生效说明</h3>
+    </div>
+  </div>
+  <div class="inline-note">
+    WebUI 保存配置后会立即写入项目根目录的 <code>.env</code> 或数据库设置。WebUI 刷新后即可看到最新内容；Data Worker 与 Analysis Worker 会在下一轮自动读取新参数。若你希望立刻验证效果，可直接去“数据采集”页点击补齐数据，或到“分析运维”页手动执行一次分析。
+  </div>
+</section>
 <div class="grid cols-2 settings-grid">
   <section class="panel feature-panel">
     <div class="panel-head"><div><div class="eyebrow">AI PROVIDER</div><h3>AI 配置</h3></div></div>
@@ -69,4 +80,5 @@
   </section>
 </div>
 {% endblock %}
+
 

@@ -132,6 +132,20 @@ def list_symbol_runtime_settings(settings: Settings) -> list[sqlite3.Row]:
         return list(rows)
 
 
+
+def delete_symbol_runtime_settings(settings: Settings, symbol_id: int) -> None:
+    with connect(settings) as connection:
+        connection.execute(
+            "DELETE FROM symbol_runtime_settings WHERE symbol_id = ?",
+            (symbol_id,),
+        )
+        connection.execute(
+            "UPDATE symbols SET enabled = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (symbol_id,),
+        )
+        connection.commit()
+
+
 def update_symbol_runtime_summary_time(
     settings: Settings,
     symbol_id: int,
@@ -603,5 +617,8 @@ def create_system_event(
         )
         connection.commit()
         return int(cursor.lastrowid)
+
+
+
 
 
