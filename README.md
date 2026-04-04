@@ -1,4 +1,4 @@
-# Crypto AI Assistant
+﻿# Crypto AI Assistant
 
 本地优先的加密合约监控与 AI 分析助手，适合 Linux、WSL、VPS 与 Docker 部署。
 
@@ -234,3 +234,32 @@ settings_runtime.py      配置读取
 ## 许可证
 
 本项目使用 `MIT` 许可证。
+## VPS 一键引导
+
+基础引导命令：
+
+```bash
+bash -lc "$(curl -fsSL https://raw.githubusercontent.com/Troywww/crypto-ai-assistant/main/scripts/bootstrap-vps.sh)"
+```
+
+如果希望同时创建并启动 `systemd` 服务：
+
+```bash
+ENABLE_SYSTEMD=1 APP_TIMEZONE=Asia/Shanghai bash -lc "$(curl -fsSL https://raw.githubusercontent.com/Troywww/crypto-ai-assistant/main/scripts/bootstrap-vps.sh)"
+```
+
+更多说明见：
+
+- `docs/vps-deploy.md`
+
+## Docker 一键引导
+
+基础引导命令：
+
+```bash
+bash -lc "$(curl -fsSL https://raw.githubusercontent.com/Troywww/crypto-ai-assistant/main/scripts/bootstrap-docker.sh)"
+```
+
+更多说明见：
+
+- `docs/docker-deploy.md`
