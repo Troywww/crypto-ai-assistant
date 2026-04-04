@@ -71,6 +71,36 @@ docker compose logs -f data-worker
 docker compose logs -f analysis-worker
 ```
 
+### 方式三：VPS 一键引导
+
+基础引导命令：
+
+```bash
+bash -lc "$(curl -fsSL https://raw.githubusercontent.com/Troywww/crypto-ai-assistant/main/scripts/bootstrap-vps.sh)"
+```
+
+如果希望同时创建并启动 `systemd` 服务：
+
+```bash
+ENABLE_SYSTEMD=1 APP_TIMEZONE=Asia/Shanghai bash -lc "$(curl -fsSL https://raw.githubusercontent.com/Troywww/crypto-ai-assistant/main/scripts/bootstrap-vps.sh)"
+```
+
+更多说明见：
+
+- `docs/vps-deploy.md`
+
+### 方式四：Docker 一键引导
+
+基础引导命令：
+
+```bash
+bash -lc "$(curl -fsSL https://raw.githubusercontent.com/Troywww/crypto-ai-assistant/main/scripts/bootstrap-docker.sh)"
+```
+
+更多说明见：
+
+- `docs/docker-deploy.md`
+
 ## 架构说明
 
 ### Data Worker
@@ -224,42 +254,35 @@ manage.py                CLI 入口
 settings_runtime.py      配置读取
 ```
 
-## 发布前建议
+## 全新 VPS 前置条件
+
+如果你的 VPS 是全新 Ubuntu 系统，建议先确认：
+
+- 当前账号有 `sudo` 权限，或直接使用 `root`
+- 系统可以正常联网
+- 至少安装 `curl`
+
+最小前置命令：
+
+```bash
+sudo apt-get update
+sudo apt-get install -y curl
+```
+
+说明：
+
+- 非 Docker 一键引导脚本会继续安装 `git`、`python3`、`python3-venv`
+- Docker 一键引导脚本会继续安装 `git`、`curl`、Docker Engine 与 Docker Compose 插件
+- 如果你直接以 `root` 登录，可以把 `sudo` 去掉
+
+## 维护者备注
 
 - `.env` 不要提交
 - `data/market.db` 不要提交真实数据
-- README 截图更新
-- Docker 与本地安装都验证一次
+- README 截图建议在界面稳定后再更新
+- 发布前建议再次验证 Docker 与本地安装流程
 
 ## 许可证
 
 本项目使用 `MIT` 许可证。
-## VPS 一键引导
 
-基础引导命令：
-
-```bash
-bash -lc "$(curl -fsSL https://raw.githubusercontent.com/Troywww/crypto-ai-assistant/main/scripts/bootstrap-vps.sh)"
-```
-
-如果希望同时创建并启动 `systemd` 服务：
-
-```bash
-ENABLE_SYSTEMD=1 APP_TIMEZONE=Asia/Shanghai bash -lc "$(curl -fsSL https://raw.githubusercontent.com/Troywww/crypto-ai-assistant/main/scripts/bootstrap-vps.sh)"
-```
-
-更多说明见：
-
-- `docs/vps-deploy.md`
-
-## Docker 一键引导
-
-基础引导命令：
-
-```bash
-bash -lc "$(curl -fsSL https://raw.githubusercontent.com/Troywww/crypto-ai-assistant/main/scripts/bootstrap-docker.sh)"
-```
-
-更多说明见：
-
-- `docs/docker-deploy.md`
