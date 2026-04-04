@@ -1,20 +1,21 @@
 # Crypto AI Assistant
 
-轻量化的加密合约监控与 AI 分析助手，面向 Linux / WSL / VPS 场景设计。
+本地优先的加密合约监控与 AI 分析助手，适合 Linux、WSL、VPS 与 Docker 部署。
 
-它把系统拆成三条独立链路：
+项目采用三条独立链路：
 
 - 数据采集：只负责从 Binance 增量更新本地数据库
-- 分析与通知：只读取本地数据库，做定时分析与异常提醒
+- 分析与通知：只读取本地数据库，执行定时分析、事件提醒与 Telegram 问答
 - WebUI：查看状态、管理币种、补齐数据、查看历史分析
 
-## 当前特性
+## 核心特性
 
 - Binance Futures 多周期 K 线本地落库
-- 5m / 15m / 1h 等周期指标计算
+- 5m / 15m / 1h / 4h / 1d / 1w / 1M 指标计算
 - 独立 `data-worker` 与 `analysis-worker`
 - 分析前数据新鲜度检查
-- Telegram 命令：
+- AI 失败与数据过期 Telegram 告警
+- Telegram 命令支持：
   - `/help`
   - `/status`
   - `/list`
@@ -22,7 +23,7 @@
   - `/analyze BTCUSDT`
   - `/summary BTCUSDT`
   - `/ask BTCUSDT 现在适合怎么做`
-- WebUI 页面：
+- WebUI 页面支持：
   - 仪表盘
   - 币种管理
   - 数据采集
@@ -30,9 +31,49 @@
   - 配置页
   - 历史分析
 
+## Quick Start
+
+### 方式一：本地 / WSL 一键安装
+
+```bash
+bash scripts/install.sh
+```
+
+安装完成后：
+
+```bash
+bash scripts/start-webui.sh
+bash scripts/start-data-worker.sh
+bash scripts/start-analysis-worker.sh
+```
+
+默认访问：
+
+- WebUI: [http://127.0.0.1:8000](http://127.0.0.1:8000)
+
+### 方式二：Docker
+
+```bash
+docker compose up -d --build
+```
+
+默认会启动：
+
+- `webui`
+- `data-worker`
+- `analysis-worker`
+
+查看日志：
+
+```bash
+docker compose logs -f webui
+docker compose logs -f data-worker
+docker compose logs -f analysis-worker
+```
+
 ## 架构说明
 
-### 1. Data Worker
+### Data Worker
 
 只负责：
 
@@ -45,7 +86,7 @@
 - AI 分析
 - Telegram 行情推送
 
-### 2. Analysis Worker
+### Analysis Worker
 
 只负责：
 
@@ -59,7 +100,7 @@
 - 先检查数据是否新鲜
 - 数据过期则跳过 AI，并发送告警
 
-### 3. WebUI
+### WebUI
 
 只负责：
 
@@ -68,79 +109,29 @@
 - 手动补齐数据
 - 手动立即分析
 
-## 目录结构
+## 环境变量
 
-```text
-app/                     FastAPI WebUI
-data/                    SQLite 数据目录
-docs/                    项目说明
-scripts/                 安装与启动脚本
-ai_runtime.py            AI 调用
-binance_runtime.py       Binance REST 接口
-data_worker_loop_runtime.py
-worker_execute_runtime.py
-worker_loop_runtime.py
-manage.py                CLI 入口
-settings_runtime.py      配置读取
-```
-
-## 本地安装
-
-### 方式一：一键安装
+复制配置模板并填写至少这些关键项：
 
 ```bash
-bash scripts/install.sh
-```
-
-安装脚本会：
-
-- 创建 `.venv`
-- 安装依赖
-- 初始化数据库
-- 复制 `.env.example` 为 `.env`（若不存在）
-
-### 方式二：手动安装
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
 cp .env.example .env
-python manage.py init-db
 ```
 
-然后编辑 `.env`，至少补上：
+至少需要配置：
 
 - `AI_API_KEY`
 - `AI_MODEL`
 - `TELEGRAM_BOT_TOKEN`
 - `TELEGRAM_CHAT_ID`
 
-## 本地运行
+推荐同时确认：
 
-### 启动 WebUI
+- `APP_TIMEZONE`
+- `DATA_WORKER_INTERVAL_SECONDS`
+- `ANALYSIS_WORKER_INTERVAL_SECONDS`
+- `SUMMARY_SCHEDULE_TIMES`
 
-```bash
-bash scripts/start-webui.sh
-```
-
-### 启动数据采集 Worker
-
-```bash
-bash scripts/start-data-worker.sh
-```
-
-### 启动分析 Worker
-
-```bash
-bash scripts/start-analysis-worker.sh
-```
-
-默认访问：
-
-- WebUI: [http://127.0.0.1:8000](http://127.0.0.1:8000)
-
-## CLI 常用命令
+## 常用 CLI 命令
 
 ### 初始化数据库
 
@@ -172,31 +163,9 @@ python manage.py analysis-worker-run-once --summary-timeframe 5m --timeframes 5m
 python manage.py analysis-worker-loop --interval-seconds 300 --summary-timeframe 5m --timeframes 5m,15m,1h,4h,8h,1d,1w,1M --followup-symbol BTCUSDT
 ```
 
-## Docker 安装
+## Telegram 命令
 
-### 启动
-
-```bash
-docker compose up -d --build
-```
-
-默认会启动：
-
-- `webui`
-- `data-worker`
-- `analysis-worker`
-
-### 查看日志
-
-```bash
-docker compose logs -f webui
-docker compose logs -f data-worker
-docker compose logs -f analysis-worker
-```
-
-## Telegram BotFather 命令建议
-
-可直接配置为：
+建议在 BotFather 中配置为：
 
 ```text
 help - 查看命令帮助
@@ -208,9 +177,54 @@ summary - 查看币种快速摘要
 ask - 针对币种直接提问
 ```
 
-## 发布前建议
+## Screenshots
 
-在正式发布到 GitHub 前，建议再确认：
+后续建议把 WebUI 截图放在：
+
+```text
+docs/screenshots/dashboard.png
+docs/screenshots/data-worker.png
+docs/screenshots/analysis-worker.png
+docs/screenshots/reports.png
+```
+
+截图区模板：
+
+```md
+## Screenshots
+
+### Dashboard
+![Dashboard](./docs/screenshots/dashboard.png)
+
+### Data Worker
+![Data Worker](./docs/screenshots/data-worker.png)
+
+### Analysis Worker
+![Analysis Worker](./docs/screenshots/analysis-worker.png)
+
+### Reports
+![Reports](./docs/screenshots/reports.png)
+```
+
+## 目录结构
+
+```text
+app/                     FastAPI WebUI
+config/                  配置占位目录
+data/                    SQLite 数据目录
+docs/                    项目说明
+logs/                    日志目录
+scripts/                 安装与启动脚本
+ai_runtime.py            AI 调用
+binance_runtime.py       Binance REST 接口
+data_worker_loop_runtime.py
+worker_execute_runtime.py
+worker_loop_runtime.py
+manage.py                CLI 入口
+settings_runtime.py      配置读取
+```
+
+## 发布前建议
 
 - `.env` 不要提交
 - `data/market.db` 不要提交真实数据
@@ -219,4 +233,4 @@ ask - 针对币种直接提问
 
 ## 许可证
 
-当前项目已附带 `MIT` 许可证。
+本项目使用 `MIT` 许可证。
